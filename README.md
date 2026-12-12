@@ -15,6 +15,8 @@ pip install -r requirements.txt
 ## Datos
 
 LCC FASD (Kaggle) en `data/raw/lcc_fasd/LCC_FASD/LCC_FASD_{training,development,evaluation}/{real,spoof}/*.png`.
+Si la descarga trae todas las imágenes en una sola carpeta (con `CLIENT_*.txt` e `IMPOSTER_*.txt`), descomprimirla en
+`data/raw/lcc_fasd/` y correr `python -m src.data.organizar_lcc` para ordenarla.
 Dataset propio: videos de estudiantes con la webcam de su laptop en `data/raw/propio/{real,impreso,pantalla,video}/<id_persona>_<n>.mp4`
 (ej. `real/p01_1.mp4`). El id de persona es lo que está antes del último guion bajo y debe ser el mismo en las cuatro carpetas.
 Cada persona graba 5 videos de ~10 s a ~50 cm de la webcam: 2 `real` (luz natural y luz de foco), 1 `impreso` (foto en hoja carta a color),
