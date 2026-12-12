@@ -1,0 +1,17 @@
+{
+  "hiperparametros": {
+    "fuente": "lcc",
+    "fuente_test": "lcc_eval",
+    "test_todo": false,
+    "tamano": 64,
+    "color": "rgb",
+    "modelo": "lbp_svm",
+    "P": 8,
+    "R": 1,
+    "kernel": "rbf",
+    "class_weight": "balanced"
+  },
+  "resumen": {
+    "segundos": 210.8
+  }
+}

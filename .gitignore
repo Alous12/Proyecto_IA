@@ -21,3 +21,6 @@ __pycache__/
 
 # Credenciales de Kaggle
 kaggle.json
+
+# Figura con rostros de estudiantes: se comparte por Drive
+results/figuras/mosaico_propio.png
