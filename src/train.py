@@ -75,7 +75,7 @@ def cargar_conjuntos(h):
 
 
 def a_secuencias_si_recurrente(datos, h):
-    if h["modelo"] not in MODELOS_RECURRENTES:
+    if h.get("modelo") not in MODELOS_RECURRENTES:
         return datos
     if h["fuente_test"] == "lcc_eval":
         raise SystemExit("lcc_eval trae imágenes sueltas, sin video: los modelos recurrentes no se evalúan ahí")
