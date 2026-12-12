@@ -1,101 +1,168 @@
+"""Experimentos finales del artículo.
+
+Modelos de red (CNN por fotograma, CNN + GRU, CNN + LSTM) x 3 semillas x protocolos:
+  P1  intra-dataset: entrenar y probar en LCC
+  P2  LCC -> lcc_eval (solo modelos por fotograma: son imágenes sueltas, sin video)
+  P3  cross-dataset: entrenar en LCC y probar con todos los videos propios
+
+La fila "CNN + promedio de 8 fotogramas" sale del nivel por_video de la CNN.
+LBP + SVM lo corre María (src/entrenar_lbp_svm.py); si sus carpetas de resultados existen, se
+incluyen en la tabla final.
+
+Uso:
+    python -m src.experimentos                      # todo lo que falte
+    python -m src.experimentos --modelo cnn_gru --semilla 42 --protocolo P1
+    python -m src.experimentos --solo_tabla         # solo reconstruir los CSV con lo ya corrido
+"""
 import argparse
 import json
+import time
 
-import matplotlib
-
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 
 from src import config
-from src.train import HIPERPARAMETROS_POR_DEFECTO, ejecutar, nombre_experimento
+from src.data.preparar_matrices import nombre_matrices
+from src.train import ejecutar
 
-RUTA_CSV = config.DIR_RESULTS / "experimentos.csv"
-BASE_RL = {"modelo": "regresion_logistica", "optimizador": "adam", "lr": 1e-3, "lote": 128,
-           "epocas": 60, "paciencia": 15}
-BASE_MLP = {**BASE_RL, "modelo": "mlp", "capas": [256, 64], "dropout": 0.3}
-
-
-def con_epocas(h):
-    return {**h, "epocas": 400, "paciencia": 60} if h["optimizador"] == "gd" else h
-
-
-GRUPOS = {
-    "optimizador": [con_epocas({**base, "optimizador": opt, "lr": lr}) for base in [BASE_RL, BASE_MLP]
-                    for opt in ["gd", "minibatch", "adam"] for lr in [1e-1, 1e-2, 1e-3, 1e-4]],
-    "tasa_aprendizaje": [{**base, "lr": lr} for base in [BASE_RL, BASE_MLP]
-                         for lr in [1e-2, 3e-3, 1e-3, 3e-4, 1e-4]],
-    "tamano_lote": [{**base, "lote": lote} for base in [BASE_RL, BASE_MLP] for lote in [32, 128, 512, 2048]],
-    "arquitectura": [{**BASE_MLP, "capas": capas, "dropout": dropout}
-                     for capas in [[32], [128], [256, 64], [512, 128], [512, 128, 32]]
-                     for dropout in [0.0, 0.3]],
-    "dropout": [{**BASE_MLP, "dropout": d} for d in [0.0, 0.2, 0.3, 0.5]],
-    "regularizacion_l2": [{**base, "l2": l2} for base in [BASE_RL, BASE_MLP] for l2 in [0.0, 1.0, 10.0, 100.0]],
-    "balance_clases": [{**base, "balancear": b} for base in [BASE_RL, BASE_MLP] for b in [True, False]],
+SEMILLAS = [42, 7, 123]
+MODELOS = ["cnn", "cnn_gru", "cnn_lstm"]
+PROTOCOLOS = {
+    "P1": {"fuente_test": "lcc"},
+    "P2": {"fuente_test": "lcc_eval"},
+    "P3": {"fuente_test": "propio", "test_todo": True},
 }
+PROTOCOLOS_POR_MODELO = {"cnn": ["P1", "P2", "P3"], "cnn_gru": ["P1", "P3"], "cnn_lstm": ["P1", "P3"]}
+NOMBRE_NIVEL = {"cnn": "fotograma", "cnn_gru": "secuencia", "cnn_lstm": "secuencia"}
+# Carpetas de María: results/<nombre>/metricas.json, una por protocolo
+LBP_SVM = {"P1": "lbp_svm", "P2": "lbp_svm_test-lcc_eval", "P3": "lbp_svm_test-propio"}
+TIPOS_ATAQUE_PROPIO = ["impreso", "pantalla", "video"]
+RUTA_FINAL = config.DIR_RESULTS / "comparacion_final.csv"
+RUTA_RESUMEN = config.DIR_RESULTS / "comparacion_final_resumen.csv"
+RUTA_TIEMPOS = config.DIR_RESULTS / "tiempos_cpu.csv"
 
 
-def graficar_grupo(grupo, nombres):
-    fig, ejes = plt.subplots(1, 2, figsize=(16, 4.5))
-    for ax, prefijo in zip(ejes, ["rl_", "mlp_"]):
-        for nombre in [n for n in nombres if n.startswith(prefijo)]:
-            historial = pd.read_csv(config.DIR_RESULTS / nombre / "historial.csv")
-            ax.plot(historial["epoca"], historial["error_val"], label=nombre)
-        if ax.lines:
-            valores = pd.concat([pd.Series(l.get_ydata()) for l in ax.lines])
-            ax.set_ylim(valores.min() * 0.95, min(valores.max(), valores.quantile(0.85) * 1.25))
-            ax.legend(fontsize=6)
-        ax.set_xlabel("Época")
-        ax.set_ylabel("Error de validación")
-    fig.suptitle(f"Experimentos: {grupo}")
-    fig.tight_layout()
-    (config.DIR_RESULTS / "experimentos").mkdir(exist_ok=True)
-    fig.savefig(config.DIR_RESULTS / "experimentos" / f"{grupo}.png", dpi=150)
-    plt.close(fig)
+def nombre_corrida(modelo, semilla, protocolo):
+    return f"final_{modelo}_s{semilla}_{protocolo}"
+
+
+def hay_datos_propios():
+    return (config.DIR_MATRICES / nombre_matrices("propio", 64, "rgb", "lcc") / "test.npz").exists()
+
+
+def correr(modelos, semillas, protocolos, rehacer):
+    for modelo in modelos:
+        for semilla in semillas:
+            for protocolo in protocolos:
+                if protocolo not in PROTOCOLOS_POR_MODELO[modelo]:
+                    continue
+                nombre = nombre_corrida(modelo, semilla, protocolo)
+                if (config.DIR_RESULTS / nombre / "metricas.json").exists() and not rehacer:
+                    print(f"[{nombre}] ya existe, se salta (usa --rehacer para repetirlo)")
+                    continue
+                if protocolo == "P3" and not hay_datos_propios():
+                    print(f"[{nombre}] faltan las matrices de los videos propios "
+                          f"({nombre_matrices('propio', 64, 'rgb', 'lcc')}); se salta")
+                    continue
+                h = {"modelo": modelo, "semilla": semilla, "nombre": nombre, "verbose": False,
+                     **PROTOCOLOS[protocolo]}
+                resumen = ejecutar(h)
+                print(f"[{nombre}] test ACER {resumen['test_acer_frame']:.3f} (fotograma/secuencia), "
+                      f"{resumen['test_acer_video']:.3f} (video), {resumen['segundos']} s")
+
+
+def fila(modelo, protocolo, semilla, nivel, m):
+    por_tipo = m.get("apcer_por_tipo", {})
+    return {"modelo": modelo, "protocolo": protocolo, "semilla": semilla, "nivel": nivel,
+            "APCER": m["apcer"], "BPCER": m["bpcer"], "ACER": m["acer"], "AUC": m["auc"],
+            "umbral": m["umbral"], "n_reales": m["n_reales"], "n_ataques": m["n_ataques"],
+            **{f"APCER_{t}": por_tipo.get(t, np.nan) for t in TIPOS_ATAQUE_PROPIO}}
+
+
+def leer_metricas(nombre):
+    ruta = config.DIR_RESULTS / nombre / "metricas.json"
+    if not ruta.exists():
+        return None
+    with open(ruta, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def armar_tabla():
+    filas = []
+    for modelo in MODELOS:
+        for protocolo in PROTOCOLOS_POR_MODELO[modelo]:
+            for semilla in SEMILLAS:
+                m = leer_metricas(nombre_corrida(modelo, semilla, protocolo))
+                if m is None:
+                    continue
+                filas.append(fila(modelo, protocolo, semilla, NOMBRE_NIVEL[modelo], m["por_frame"]))
+                if modelo == "cnn" and protocolo != "P2":
+                    filas.append(fila("cnn_promedio8", protocolo, semilla, "video", m["por_video"]))
+                elif modelo != "cnn":
+                    filas.append(fila(modelo, protocolo, semilla, "video", m["por_video"]))
+    for protocolo, nombre in LBP_SVM.items():
+        m = leer_metricas(nombre)
+        if m is not None:
+            filas.append(fila("lbp_svm", protocolo, config.SEMILLA, "fotograma", m["por_frame"]))
+            if protocolo != "P2":
+                filas.append(fila("lbp_svm", protocolo, config.SEMILLA, "video", m["por_video"]))
+    if not filas:
+        print("no hay resultados todavía")
+        return None
+    tabla = pd.DataFrame(filas)
+    tabla.to_csv(RUTA_FINAL, index=False, float_format="%.4f")
+
+    metricas = ["APCER", "BPCER", "ACER", "AUC"] + [f"APCER_{t}" for t in TIPOS_ATAQUE_PROPIO]
+    agrupado = tabla.groupby(["modelo", "protocolo", "nivel"], sort=False)[metricas].agg(["mean", "std"])
+    agrupado.columns = [f"{m}_{e}" for m, e in agrupado.columns]
+    agrupado.insert(0, "n_semillas", tabla.groupby(["modelo", "protocolo", "nivel"], sort=False)["semilla"].nunique())
+    agrupado = agrupado.dropna(axis=1, how="all").reset_index()
+    agrupado.to_csv(RUTA_RESUMEN, index=False, float_format="%.4f")
+    print(agrupado[["modelo", "protocolo", "nivel", "n_semillas", "ACER_mean", "ACER_std",
+                    "AUC_mean"]].to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    return tabla
+
+
+def medir_tiempos(semilla=config.SEMILLA, repeticiones=100):
+    """Milisegundos por secuencia de 8 fotogramas en CPU (solo la red, sin detectar el rostro)."""
+    import tensorflow as tf
+
+    rng = np.random.default_rng(0)
+    secuencia = rng.normal(size=(1, 8, 64, 64, 3)).astype(np.float32)
+    filas = []
+    for modelo in MODELOS:
+        ruta = config.DIR_RESULTS / nombre_corrida(modelo, semilla, "P1") / "modelo.keras"
+        if not ruta.exists():
+            continue
+        red = tf.keras.models.load_model(ruta)
+        entrada = secuencia[0] if modelo == "cnn" else secuencia  # la CNN procesa los 8 fotogramas como lote
+        for _ in range(5):
+            red(entrada, training=False)
+        inicio = time.perf_counter()
+        for _ in range(repeticiones):
+            red(entrada, training=False)
+        ms = (time.perf_counter() - inicio) / repeticiones * 1000
+        filas.append({"modelo": modelo, "ms_por_secuencia_de_8": round(ms, 2),
+                      "parametros": int(red.count_params()), "repeticiones": repeticiones})
+    if filas:
+        tabla = pd.DataFrame(filas)
+        tabla.to_csv(RUTA_TIEMPOS, index=False)
+        print(tabla.to_string(index=False))
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--grupo", nargs="+", choices=list(GRUPOS), default=list(GRUPOS))
+    parser.add_argument("--modelo", nargs="+", choices=MODELOS, default=MODELOS)
+    parser.add_argument("--semilla", nargs="+", type=int, default=SEMILLAS)
+    parser.add_argument("--protocolo", nargs="+", choices=list(PROTOCOLOS), default=list(PROTOCOLOS))
     parser.add_argument("--rehacer", action="store_true")
+    parser.add_argument("--solo_tabla", action="store_true")
     args = parser.parse_args()
 
-    tabla = pd.read_csv(RUTA_CSV, keep_default_na=False) if RUTA_CSV.exists() else pd.DataFrame()
-    hechos = {} if tabla.empty else {n: f for n, f in tabla.drop_duplicates("nombre").set_index("nombre").iterrows()}
-
-    for grupo in args.grupo:
-        nombres = []
-        for h in GRUPOS[grupo]:
-            h = {**HIPERPARAMETROS_POR_DEFECTO, "fuente_test": "lcc", **h, "verbose": False}
-            nombre = nombre_experimento(h)
-            if nombre in nombres:
-                continue
-            nombres.append(nombre)
-            en_grupo = not tabla.empty and ((tabla["nombre"] == nombre) & (tabla["grupo"] == grupo)).any()
-            if en_grupo and not args.rehacer:
-                continue
-            if nombre in hechos and not args.rehacer:
-                fila = {"grupo": grupo, "nombre": nombre, **hechos[nombre].drop("grupo").to_dict()}
-            else:
-                fila = {"grupo": grupo, **ejecutar(h)}
-                print(f"[{grupo}] {nombre}: val ACER {fila['val_acer']:.3f}, "
-                      f"test ACER {fila['test_acer_frame']:.3f} ({fila['segundos']} s)")
-            hechos[nombre] = pd.Series(fila).drop("nombre")
-            if not tabla.empty:
-                tabla = tabla[~((tabla["nombre"] == nombre) & (tabla["grupo"] == grupo))]
-            tabla = pd.concat([tabla, pd.DataFrame([fila])], ignore_index=True)
-            tabla.sort_values(["grupo", "modelo", "val_acer"]).to_csv(RUTA_CSV, index=False, float_format="%.4f")
-        graficar_grupo(grupo, nombres)
-
-    tabla = pd.read_csv(RUTA_CSV)
-    mejores = {}
-    for modelo, filas in tabla.drop_duplicates("nombre").groupby("modelo"):
-        mejor = filas.sort_values(["val_acer", "error_val"]).iloc[0]
-        mejores[modelo] = {k: (v.item() if hasattr(v, "item") else v) for k, v in mejor.items()}
-        print(f"{modelo}: {mejor['nombre']}  val ACER {mejor['val_acer']:.3f}  "
-              f"test ACER {mejor['test_acer_frame']:.3f}  test AUC {mejor['test_auc_frame']:.3f}")
-    with open(config.DIR_RESULTS / "mejores_modelos.json", "w", encoding="utf-8") as f:
-        json.dump(mejores, f, indent=2, ensure_ascii=False)
+    if not args.solo_tabla:
+        correr(args.modelo, args.semilla, args.protocolo, args.rehacer)
+    armar_tabla()
+    medir_tiempos()
 
 
 if __name__ == "__main__":
