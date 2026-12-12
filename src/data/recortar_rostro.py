@@ -53,7 +53,7 @@ def main():
     fuentes = config.FUENTES if args.fuente == "todas" else [args.fuente]
     a_procesar = frames[frames["fuente"].isin(fuentes)]
 
-    filas, descartados = [], 0
+    filas, descartados, perdidos = [], 0, {}
     for fila in tqdm(a_procesar.itertuples(index=False), total=len(a_procesar), desc="recortando"):
         relativa = (config.RAIZ / fila.ruta_frame).relative_to(BASE_FUENTE[fila.fuente])
         ruta_salida = config.DIR_ROSTROS / fila.fuente / relativa.with_suffix(".png")
@@ -61,6 +61,7 @@ def main():
             rostro = procesar_frame(fila.ruta_frame, fila.fuente)
             if rostro is None:
                 descartados += 1
+                perdidos[fila.id_video] = perdidos.get(fila.id_video, 0) + 1
                 continue
             guardar_imagen(ruta_salida, rostro)
         filas.append({**fila._asdict(), "ruta_frame": config.ruta_relativa(ruta_salida)})
@@ -71,6 +72,10 @@ def main():
         nuevo = pd.concat([anterior[~anterior["fuente"].isin(fuentes)], nuevo], ignore_index=True)
     nuevo.to_csv(config.MANIFEST_ROSTROS, index=False)
     print(f"{len(nuevo)} rostros, {descartados} frames sin rostro descartados")
+    totales = a_procesar.groupby("id_video").size()
+    for id_video, n in sorted(perdidos.items()):
+        if n / totales[id_video] > 0.2:
+            print(f"AVISO: {id_video} perdio {n}/{totales[id_video]} frames ({n / totales[id_video]:.0%}); regrabar con mejor luz")
 
 
 if __name__ == "__main__":
