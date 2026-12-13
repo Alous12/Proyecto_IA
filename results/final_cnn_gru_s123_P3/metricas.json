@@ -1,0 +1,56 @@
+{
+  "modelo": "final_cnn_gru_s123_P3",
+  "fuente_val": "lcc",
+  "fuente_test": "propio",
+  "criterio_umbral": "APCER = BPCER en validación",
+  "por_frame": {
+    "umbral": 0.5746586322784424,
+    "apcer": 0.2,
+    "bpcer": 0.25,
+    "acer": 0.225,
+    "exactitud": 0.782608695652174,
+    "auc": 0.7046296296296297,
+    "n_reales": 24,
+    "n_ataques": 45,
+    "matriz_confusion": [
+      [
+        18,
+        6
+      ],
+      [
+        9,
+        36
+      ]
+    ],
+    "apcer_por_tipo": {
+      "impreso": 0.2,
+      "pantalla": 0.2,
+      "video": 0.2
+    }
+  },
+  "por_video": {
+    "umbral": 0.5746586322784424,
+    "apcer": 0.2,
+    "bpcer": 0.25,
+    "acer": 0.225,
+    "exactitud": 0.782608695652174,
+    "auc": 0.6916666666666667,
+    "n_reales": 8,
+    "n_ataques": 15,
+    "matriz_confusion": [
+      [
+        6,
+        2
+      ],
+      [
+        3,
+        12
+      ]
+    ],
+    "apcer_por_tipo": {
+      "impreso": 0.2,
+      "pantalla": 0.2,
+      "video": 0.2
+    }
+  }
+}

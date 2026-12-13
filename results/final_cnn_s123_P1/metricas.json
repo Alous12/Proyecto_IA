@@ -1,0 +1,52 @@
+{
+  "modelo": "final_cnn_s123_P1",
+  "fuente_val": "lcc",
+  "fuente_test": "lcc",
+  "criterio_umbral": "APCER = BPCER en validación",
+  "por_frame": {
+    "umbral": 0.42473989725112915,
+    "apcer": 0.26819620253164556,
+    "bpcer": 0.25101214574898784,
+    "acer": 0.25960417414031667,
+    "exactitud": 0.7346128391793514,
+    "auc": 0.7689521088505099,
+    "n_reales": 247,
+    "n_ataques": 1264,
+    "matriz_confusion": [
+      [
+        185,
+        62
+      ],
+      [
+        339,
+        925
+      ]
+    ],
+    "apcer_por_tipo": {
+      "spoof": 0.26819620253164556
+    }
+  },
+  "por_video": {
+    "umbral": 0.4399202078580856,
+    "apcer": 0.2345679012345679,
+    "bpcer": 0.2962962962962963,
+    "acer": 0.26543209876543206,
+    "exactitud": 0.7566137566137566,
+    "auc": 0.7850937357110198,
+    "n_reales": 27,
+    "n_ataques": 162,
+    "matriz_confusion": [
+      [
+        19,
+        8
+      ],
+      [
+        38,
+        124
+      ]
+    ],
+    "apcer_por_tipo": {
+      "spoof": 0.2345679012345679
+    }
+  }
+}

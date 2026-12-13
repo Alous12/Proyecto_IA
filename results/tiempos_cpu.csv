@@ -1,0 +1,4 @@
+modelo,ms_por_secuencia_de_8,parametros,repeticiones
+cnn,4.59,167105,100
+cnn_gru,5.67,182561,100
+cnn_lstm,5.69,187617,100

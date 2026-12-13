@@ -1,0 +1,47 @@
+{
+  "hiperparametros": {
+    "modelo": "cnn_gru",
+    "capas": [
+      256,
+      64
+    ],
+    "dropout": 0.3,
+    "optimizador": "adam",
+    "lr": 0.001,
+    "lote": 128,
+    "epocas": 20,
+    "paciencia": 5,
+    "l2": 0.0,
+    "balancear": true,
+    "fuente": "lcc",
+    "fuente_test": "lcc",
+    "test_todo": false,
+    "tamano": 64,
+    "color": "rgb",
+    "semilla": 123,
+    "verbose": false,
+    "nombre": "final_cnn_gru_s123_P1"
+  },
+  "resumen": {
+    "nombre": "final_cnn_gru_s123_P1",
+    "modelo": "cnn_gru",
+    "optimizador": "adam",
+    "lr": 0.001,
+    "lote": 128,
+    "dropout": 0.3,
+    "l2": 0.0,
+    "epocas": 20,
+    "balancear": true,
+    "fuente": "lcc",
+    "fuente_test": "lcc",
+    "capas": "",
+    "peso_real": 7.55,
+    "epocas_corridas": 7,
+    "mejor_epoca": 2,
+    "error_train": 1.1185568571090698,
+    "error_val": 0.5227840542793274,
+    "val_acer": 0.31456043956043955,
+    "val_auc": 0.7456828885400314,
+    "segundos": 32.6
+  }
+}
