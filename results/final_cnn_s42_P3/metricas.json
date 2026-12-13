@@ -1,0 +1,56 @@
+{
+  "modelo": "final_cnn_s42_P3",
+  "fuente_val": "lcc",
+  "fuente_test": "propio",
+  "criterio_umbral": "APCER = BPCER en validación",
+  "por_frame": {
+    "umbral": 0.6334507465362549,
+    "apcer": 0.18384401114206128,
+    "bpcer": 0.5445026178010471,
+    "acer": 0.3641733144715542,
+    "exactitud": 0.6909090909090909,
+    "auc": 0.7788942525047762,
+    "n_reales": 191,
+    "n_ataques": 359,
+    "matriz_confusion": [
+      [
+        87,
+        104
+      ],
+      [
+        66,
+        293
+      ]
+    ],
+    "apcer_por_tipo": {
+      "impreso": 0.19166666666666668,
+      "pantalla": 0.19166666666666668,
+      "video": 0.16806722689075632
+    }
+  },
+  "por_video": {
+    "umbral": 0.7281948775053024,
+    "apcer": 0.2,
+    "bpcer": 0.375,
+    "acer": 0.2875,
+    "exactitud": 0.7391304347826086,
+    "auc": 0.7833333333333333,
+    "n_reales": 8,
+    "n_ataques": 15,
+    "matriz_confusion": [
+      [
+        5,
+        3
+      ],
+      [
+        3,
+        12
+      ]
+    ],
+    "apcer_por_tipo": {
+      "impreso": 0.2,
+      "pantalla": 0.2,
+      "video": 0.2
+    }
+  }
+}

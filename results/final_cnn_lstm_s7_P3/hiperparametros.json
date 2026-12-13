@@ -1,0 +1,47 @@
+{
+  "hiperparametros": {
+    "modelo": "cnn_lstm",
+    "capas": [
+      256,
+      64
+    ],
+    "dropout": 0.3,
+    "optimizador": "adam",
+    "lr": 0.001,
+    "lote": 128,
+    "epocas": 20,
+    "paciencia": 5,
+    "l2": 0.0,
+    "balancear": true,
+    "fuente": "lcc",
+    "fuente_test": "propio",
+    "test_todo": true,
+    "tamano": 64,
+    "color": "rgb",
+    "semilla": 7,
+    "verbose": false,
+    "nombre": "final_cnn_lstm_s7_P3"
+  },
+  "resumen": {
+    "nombre": "final_cnn_lstm_s7_P3",
+    "modelo": "cnn_lstm",
+    "optimizador": "adam",
+    "lr": 0.001,
+    "lote": 128,
+    "dropout": 0.3,
+    "l2": 0.0,
+    "epocas": 20,
+    "balancear": true,
+    "fuente": "lcc",
+    "fuente_test": "propio",
+    "capas": "",
+    "peso_real": 7.55,
+    "epocas_corridas": 9,
+    "mejor_epoca": 4,
+    "error_train": 0.9594791531562805,
+    "error_val": 0.5597918629646301,
+    "val_acer": 0.2857142857142857,
+    "val_auc": 0.7452904238618525,
+    "segundos": 37.6
+  }
+}

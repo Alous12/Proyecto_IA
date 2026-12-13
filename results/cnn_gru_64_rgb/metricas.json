@@ -1,0 +1,52 @@
+{
+  "modelo": "cnn_gru_64_rgb",
+  "fuente_val": "lcc",
+  "fuente_test": "lcc",
+  "criterio_umbral": "APCER = BPCER en validación",
+  "por_frame": {
+    "umbral": 0.5242387056350708,
+    "apcer": 0.2777777777777778,
+    "bpcer": 0.2857142857142857,
+    "acer": 0.28174603174603174,
+    "exactitud": 0.7210526315789474,
+    "auc": 0.765652557319224,
+    "n_reales": 28,
+    "n_ataques": 162,
+    "matriz_confusion": [
+      [
+        20,
+        8
+      ],
+      [
+        45,
+        117
+      ]
+    ],
+    "apcer_por_tipo": {
+      "spoof": 0.2777777777777778
+    }
+  },
+  "por_video": {
+    "umbral": 0.5242387056350708,
+    "apcer": 0.2777777777777778,
+    "bpcer": 0.2962962962962963,
+    "acer": 0.28703703703703703,
+    "exactitud": 0.7195767195767195,
+    "auc": 0.7642889803383631,
+    "n_reales": 27,
+    "n_ataques": 162,
+    "matriz_confusion": [
+      [
+        19,
+        8
+      ],
+      [
+        45,
+        117
+      ]
+    ],
+    "apcer_por_tipo": {
+      "spoof": 0.2777777777777778
+    }
+  }
+}

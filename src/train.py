@@ -11,6 +11,7 @@ import pandas as pd
 
 from src import config
 from src.data.dataset import cargar_datos
+from src.data.secuencias import a_secuencias
 from src.evaluate import evaluar_modelo, guardar_predicciones
 from src.metrics import calcular_metricas, elegir_umbral
 from src.models import mlp, regresion_logistica
@@ -26,16 +27,22 @@ HIPERPARAMETROS_POR_DEFECTO = {
 HIPERPARAMETROS_CNN = {"epocas": 20, "paciencia": 5}
 
 
+MODELOS_RECURRENTES = ["cnn_gru", "cnn_lstm"]
+
+
 def obtener_modelo(nombre):
     if nombre == "cnn":
         from src.models import cnn
         return cnn
+    if nombre in MODELOS_RECURRENTES:
+        from src.models import cnn_rnn
+        return cnn_rnn
     return {"regresion_logistica": regresion_logistica, "mlp": mlp}[nombre]
 
 
 def nombre_experimento(h):
-    if h["modelo"] == "cnn":
-        partes = ["cnn", str(h["tamano"]), h["color"]]
+    if h["modelo"].startswith("cnn"):
+        partes = [h["modelo"], str(h["tamano"]), h["color"]]
     else:
         partes = ["rl" if h["modelo"] == "regresion_logistica" else "mlp"]
         if h["modelo"] == "mlp":
@@ -58,19 +65,31 @@ def cargar_conjuntos(h):
     datos = {s: cargar_datos(s, h["fuente"], h["tamano"], h["color"]) for s in ["train", "val"]}
     if h["fuente_test"] == h["fuente"]:
         datos["test"] = cargar_datos("test", h["fuente"], h["tamano"], h["color"])
-        return datos
+        return a_secuencias_si_recurrente(datos, h)
     partes = [cargar_datos(s, h["fuente_test"], h["tamano"], h["color"], estadisticas_de=h["fuente"])
               for s in (config.SPLITS if h["test_todo"] else ["test"])]
     info = pd.concat([p[2] for p in partes], ignore_index=True)
     info["split"] = "test"
     datos["test"] = (np.concatenate([p[0] for p in partes]), np.concatenate([p[1] for p in partes]), info)
-    return datos
+    return a_secuencias_si_recurrente(datos, h)
+
+
+def a_secuencias_si_recurrente(datos, h):
+    if h.get("modelo") not in MODELOS_RECURRENTES:
+        return datos
+    if h["fuente_test"] == "lcc_eval":
+        raise SystemExit("lcc_eval trae imágenes sueltas, sin video: los modelos recurrentes no se evalúan ahí")
+    return {s: a_secuencias(*d) for s, d in datos.items()}
 
 
 def entrenar_modelo(h, X, y, X_val, y_val, peso_real):
     if h["modelo"] == "cnn":
         return obtener_modelo("cnn").entrenar(X, y, X_val, y_val, h["epocas"], h["lote"], peso_real,
                                               h["lr"], h["paciencia"], h["semilla"], h["verbose"])
+    if h["modelo"] in MODELOS_RECURRENTES:
+        return obtener_modelo(h["modelo"]).entrenar(X, y, X_val, y_val, h["modelo"].split("_")[1], h["epocas"],
+                                                    h["lote"], peso_real, h["lr"], h["paciencia"],
+                                                    h["semilla"], h["verbose"])
     optimizador = crear_optimizador(h["optimizador"], h["lr"])
     comunes = dict(epocas=h["epocas"], tam_lote=len(y) if optimizador.usa_lote_completo else h["lote"],
                    peso_real=peso_real, l2=h["l2"], paciencia=h["paciencia"], semilla=h["semilla"],
@@ -95,7 +114,7 @@ def graficar_curva(historial, mejor_epoca, nombre, ruta):
 
 
 def ejecutar(h):
-    if h.get("modelo") == "cnn":
+    if h.get("modelo", "").startswith("cnn"):
         h = {**HIPERPARAMETROS_CNN, **h, "color": "rgb", "tamano": 64, "optimizador": "adam", "dropout": 0.3}
     h = {**HIPERPARAMETROS_POR_DEFECTO, **h}
     h["capas"] = [int(c) for c in h["capas"]]
@@ -118,7 +137,7 @@ def ejecutar(h):
     modelo = obtener_modelo(h["modelo"])
     prob_val = modelo.predecir_probabilidad(X_val, params)
     prob_test = modelo.predecir_probabilidad(X_test, params)
-    if h["modelo"] == "cnn":
+    if h["modelo"].startswith("cnn"):
         params.save(directorio / "modelo.keras")
     else:
         np.savez(directorio / "parametros.npz", **params)
@@ -156,7 +175,7 @@ def ejecutar(h):
 def main():
     d = HIPERPARAMETROS_POR_DEFECTO
     parser = argparse.ArgumentParser()
-    parser.add_argument("--modelo", choices=["regresion_logistica", "mlp", "cnn"], default=d["modelo"])
+    parser.add_argument("--modelo", choices=["regresion_logistica", "mlp", "cnn", "cnn_gru", "cnn_lstm"], default=d["modelo"])
     parser.add_argument("--capas", type=int, nargs="+", default=d["capas"])
     parser.add_argument("--dropout", type=float, default=d["dropout"])
     parser.add_argument("--optimizador", choices=["gd", "minibatch", "adam"], default=d["optimizador"])
@@ -175,7 +194,7 @@ def main():
     parser.add_argument("--nombre", default=None)
     parser.add_argument("--silencioso", action="store_true")
     args = parser.parse_args()
-    if args.modelo == "cnn":
+    if args.modelo.startswith("cnn"):
         parser.set_defaults(**HIPERPARAMETROS_CNN)
         args = parser.parse_args()
 
