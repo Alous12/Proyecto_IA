@@ -27,6 +27,8 @@ VERDE, ROJO, AMARILLO = (0, 200, 0), (0, 0, 255), (0, 200, 255)
 def cargar_modelo(nombre_modelo, fuente="lcc"):
     import tensorflow as tf
 
+    from src.models.cnn_rnn import compilar_inferencia
+
     directorio = config.DIR_RESULTS / nombre_modelo
     modelo = tf.keras.models.load_model(directorio / "modelo.keras")
     norm = np.load(config.DIR_MATRICES / nombre_matrices(fuente, 64, "rgb") / "normalizacion.npz")
@@ -34,7 +36,7 @@ def cargar_modelo(nombre_modelo, fuente="lcc"):
     desviacion = norm["desviacion"].reshape(64, 64, 3).astype(np.float32)
     with open(directorio / "metricas.json", encoding="utf-8") as f:
         umbral = json.load(f)["por_frame"]["umbral"]  # en los recurrentes "por_frame" es por secuencia
-    return modelo, media, desviacion, umbral
+    return compilar_inferencia(modelo), media, desviacion, umbral
 
 
 def preparar_recorte(imagen, caja, media, desviacion):
@@ -47,7 +49,7 @@ def preparar_recorte(imagen, caja, media, desviacion):
 
 
 def predecir(modelo, ventana):
-    return float(modelo(np.stack(ventana)[None], training=False).numpy().ravel()[0])
+    return float(np.ravel(modelo(np.stack(ventana)[None]))[0])
 
 
 def dibujar(imagen, caja, texto, color):

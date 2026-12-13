@@ -47,5 +47,23 @@ def entrenar(X, y, X_val, y_val, celda="gru", epocas=20, tam_lote=128, peso_real
     return modelo, historial, int(np.argmin(perdidas["val_loss"])) + 1
 
 
+def compilar_inferencia(modelo):
+    """Mismo cálculo que el modelo, pero con los fotogramas en un solo lote por la CNN.
+
+    En CPU, TimeDistributed tarda unas 100 veces más al predecir una secuencia suelta.
+    """
+    envoltorio, _, recurrente, _, salida = modelo.layers
+    cnn = envoltorio.layer
+    n_rasgos = cnn.layers[-1].units
+
+    @tf.function(reduce_retracing=True)
+    def inferir(x):
+        rasgos = cnn(tf.reshape(x, (-1, 64, 64, 3)), training=False)
+        rasgos = tf.reshape(rasgos, (tf.shape(x)[0], x.shape[1], n_rasgos))
+        return salida(recurrente(rasgos, training=False))
+
+    return inferir
+
+
 def predecir_probabilidad(X, modelo):
     return modelo.predict(X, batch_size=64, verbose=0).ravel()

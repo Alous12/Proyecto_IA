@@ -127,6 +127,8 @@ def medir_tiempos(semilla=config.SEMILLA, repeticiones=100):
     """Milisegundos por secuencia de 8 fotogramas en CPU (solo la red, sin detectar el rostro)."""
     import tensorflow as tf
 
+    from src.models.cnn_rnn import compilar_inferencia
+
     rng = np.random.default_rng(0)
     secuencia = rng.normal(size=(1, 8, 64, 64, 3)).astype(np.float32)
     filas = []
@@ -136,11 +138,13 @@ def medir_tiempos(semilla=config.SEMILLA, repeticiones=100):
             continue
         red = tf.keras.models.load_model(ruta)
         entrada = secuencia[0] if modelo == "cnn" else secuencia  # la CNN procesa los 8 fotogramas como lote
+        # se mide el mismo camino compilado que usa la demo
+        inferir = red.predict_on_batch if modelo == "cnn" else compilar_inferencia(red)
         for _ in range(5):
-            red(entrada, training=False)
+            inferir(entrada)
         inicio = time.perf_counter()
         for _ in range(repeticiones):
-            red(entrada, training=False)
+            inferir(entrada)
         ms = (time.perf_counter() - inicio) / repeticiones * 1000
         filas.append({"modelo": modelo, "ms_por_secuencia_de_8": round(ms, 2),
                       "parametros": int(red.count_params()), "repeticiones": repeticiones})
