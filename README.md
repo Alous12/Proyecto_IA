@@ -1,8 +1,9 @@
-# Detección de suplantación de identidad con fotografías en reconocimiento facial
+# Detección de fotos y videos mostrados a la webcam en exámenes en línea
 
-Proyecto grupal de SIS-252 Inteligencia Artificial (UCB). Clasifica rostros de la cámara web como
-**real (0)** o **ataque (1)** (foto impresa o en pantalla) con regresión logística y red feed-forward
-programadas en NumPy, y una red convolucional (CNN) en Keras. La división train/val/test es por persona.
+Proyecto grupal de SIS-252 Inteligencia Artificial (UCB). Clasifica secuencias de la cámara web como
+**real (0)** o **ataque (1)** (foto impresa, foto en pantalla o video en pantalla). El modelo propuesto es una
+CNN + GRU en Keras que decide con 8 fotogramas; se compara con la CNN por fotograma, la CNN con promedio de
+8 fotogramas, la variante CNN + LSTM y el baseline clásico LBP + SVM. La división train/val/test es por persona.
 
 ## Instalación
 
@@ -65,18 +66,27 @@ python -m src.entrenar_lbp_svm --fuente_test propio --test_todo
 ## Entrenamiento y evaluación
 
 ```powershell
-python -m src.train --modelo regresion_logistica --optimizador minibatch --lr 0.01 --epocas 60 --paciencia 15
-python -m src.train --modelo mlp --capas 256 64 --dropout 0.3 --lote 32 --epocas 60 --paciencia 15
-python -m src.train --modelo cnn
-python -m src.train --modelo cnn --fuente_test lcc_eval
+python -m src.train --modelo cnn_gru
+python -m src.train --modelo cnn_gru --fuente_test propio --test_todo
 python -m src.experimentos
-python -m src.evaluate --todos
+python -m src.experimentos --solo_tabla
+python -m src.evaluate --modelo final_cnn_gru_s42_P1
 ```
 
-- `src.train` guarda en `results/<nombre>/` los parámetros (`modelo.keras` en la CNN), `historial.csv`,
+- `src.train --modelo {cnn,cnn_gru,cnn_lstm}` guarda en `results/<nombre>/` el `modelo.keras`, `historial.csv`,
   `curva_error.png`, `hiperparametros.json`, `predicciones.csv`, `metricas.json` y las gráficas.
-- `--fuente_test lcc_eval` evalúa en la prueba externa; `--fuente_test propio --test_todo` en todo el dataset propio.
-- `src.experimentos` hace el barrido de hiperparámetros (`results/experimentos.csv`) y elige el mejor modelo
-  de cada tipo por ACER en validación (`results/mejores_modelos.json`).
-- `src.evaluate --todos` reevalúa todo `results/` y arma `results/comparacion_modelos.csv`.
+- `--fuente_test lcc_eval` evalúa en la prueba externa (solo la CNN por fotograma: ahí no hay videos);
+  `--fuente_test propio --test_todo` en todo el dataset propio.
+- `src.experimentos` corre los experimentos del artículo (3 modelos × 3 semillas × protocolos P1, P2 y P3) y arma
+  `results/comparacion_final.csv`, `results/comparacion_final_resumen.csv` y `results/tiempos_cpu.csv`.
+- `src.evaluate --modelo <carpeta>` vuelve a calcular las métricas de una carpeta de `results/`.
+
+## Demo con webcam
+
+```powershell
+python -m src.demo_webcam
+python -m src.demo_webcam --video ruta\al\video.mp4
+```
+
+Usa `results/cnn_gru_64_rgb/modelo.keras` (no se sube a GitHub: se comparte por Drive). Sale con la tecla `q`.
 - El umbral se elige en validación (APCER = BPCER) y se aplica en test, por frame y por video.

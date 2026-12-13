@@ -11,7 +11,7 @@ from src.data.imagenes import leer_imagen
 COLUMNAS_INFO = ["ruta_frame", "id_video", "id_persona", "tipo_ataque", "fuente", "split"]
 
 
-def nombre_matrices(fuente, tamano=64, color="gris", estadisticas_de=None):
+def nombre_matrices(fuente, tamano=64, color="rgb", estadisticas_de=None):
     nombre = f"{fuente}_{tamano}_{color}"
     if estadisticas_de and estadisticas_de != fuente:
         nombre += f"_norm-{estadisticas_de}"
@@ -30,7 +30,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--fuente", choices=config.FUENTES, default="lcc")
     parser.add_argument("--tamano", type=int, default=64)
-    parser.add_argument("--color", choices=["gris", "rgb"], default="gris")
+    parser.add_argument("--color", choices=["gris", "rgb"], default="rgb")
     parser.add_argument("--estadisticas_de", choices=config.FUENTES, default=None)
     args = parser.parse_args()
     estadisticas_de = args.estadisticas_de or args.fuente

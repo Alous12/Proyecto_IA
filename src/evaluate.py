@@ -98,22 +98,6 @@ def graficar(metricas, tests, directorio):
     plt.close(fig)
 
 
-def comparar_modelos():
-    filas = []
-    for ruta in sorted(config.DIR_RESULTS.glob("*/metricas.json")):
-        with open(ruta, encoding="utf-8") as f:
-            m = json.load(f)
-        for nivel in ["por_frame", "por_video"]:
-            filas.append({"modelo": m["modelo"], "entrenamiento/val": m["fuente_val"], "test": m["fuente_test"],
-                          "nivel": nivel.replace("por_", ""),
-                          **{k.upper() if k != "exactitud" else k: m[nivel][k]
-                             for k in ["apcer", "bpcer", "acer", "exactitud", "auc"]}})
-    tabla = pd.DataFrame(filas)
-    tabla.to_csv(config.DIR_RESULTS / "comparacion_modelos.csv", index=False, float_format="%.4f")
-    print(tabla.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
-    return tabla
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--modelo", nargs="+", default=[])
@@ -124,8 +108,6 @@ def main():
         modelos = sorted(p.parent.name for p in config.DIR_RESULTS.glob("*/predicciones.csv"))
     for modelo in modelos:
         evaluar_modelo(modelo)
-    if args.todos:
-        comparar_modelos()
 
 
 if __name__ == "__main__":

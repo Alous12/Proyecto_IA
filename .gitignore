@@ -5,7 +5,6 @@ data/processed/*
 !data/processed/.gitkeep
 
 # Salidas pesadas del entrenamiento (se regeneran con src.train / src.experimentos)
-results/*/parametros.npz
 results/*/predicciones.csv
 results/*/modelo.keras
 
